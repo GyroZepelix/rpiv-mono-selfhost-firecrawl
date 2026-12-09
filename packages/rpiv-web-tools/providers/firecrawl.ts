@@ -12,7 +12,7 @@ import {
 
 export const FIRECRAWL_API_KEY_ENV_VAR = "FIRECRAWL_API_KEY";
 export const FIRECRAWL_API_URL_ENV_VAR = "FIRECRAWL_API_URL";
-export const FIRECRAWL_DEFAULT_URL = "https://api.firecrawl.dev/v1";
+export const FIRECRAWL_DEFAULT_URL = "https://api.firecrawl.dev/v2";
 const FIRECRAWL_CLOUD_HOSTNAME = new URL(FIRECRAWL_DEFAULT_URL).hostname;
 
 // Number of leading + trailing characters preserved when masking an API key
@@ -35,9 +35,11 @@ interface FirecrawlSearchResult {
 	description?: string;
 }
 
+// v2 nests web results under `data.web`; v1 (older self-hosted instances)
+// returned them directly as `data[]`.
 interface FirecrawlSearchResponse {
 	success?: boolean;
-	data?: FirecrawlSearchResult[];
+	data?: FirecrawlSearchResult[] | { web?: FirecrawlSearchResult[] };
 	error?: string;
 }
 
@@ -54,6 +56,12 @@ interface FirecrawlScrapeResponse {
 		};
 	};
 	error?: string;
+}
+
+function extractFirecrawlResults(data: FirecrawlSearchResponse["data"]): FirecrawlSearchResult[] {
+	if (Array.isArray(data)) return data;
+	if (data && typeof data === "object" && Array.isArray(data.web)) return data.web;
+	return [];
 }
 
 function normalizeFirecrawlResults(results: FirecrawlSearchResult[]): SearchResult[] {
@@ -124,7 +132,7 @@ export class FirecrawlProvider implements FullProvider {
 		}
 
 		const raw = (await res.json()) as FirecrawlSearchResponse;
-		return { query, results: normalizeFirecrawlResults(raw.data ?? []) };
+		return { query, results: normalizeFirecrawlResults(extractFirecrawlResults(raw?.data)) };
 	}
 
 	async fetch(url: string, _raw: boolean, signal?: AbortSignal): Promise<FetchResponse> {

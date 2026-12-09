@@ -1,5 +1,21 @@
 # Wiki Log
 
+## [2026-12-09] dream | Gamemaster checkpoint for the Firecrawl v2 migration
+
+- Trigger: `/dream` run after Gamemaster checkpoint: 261209-1620-migrate-firecrawl-provider-to-v2-api/direct.
+- Inputs: the implementing session and `spec/archive/261209-1620-migrate-firecrawl-provider-to-v2-api/` (plan, verification, outcome).
+- Wiki pages changed: `wiki/observations.md` (two new observations under Live Pi checks). The run's episode is discoverable through `wiki/dreams/episodes.jsonl`.
+- Verification: re-read the changed files, ran the metrics gate against the pre-write snapshot, and ran the memory safety scan.
+- Notes: no dynamic guidance was admitted. The Firecrawl keep-list bullets were already written by the item's T02. No lint-queue entries were added.
+
+## [2026-12-09] update | Firecrawl v2 endpoint keep-list
+
+- Trigger: spec item `261209-1620-migrate-firecrawl-provider-to-v2-api` moved `rpiv-web-tools` Firecrawl to the v2 API after the self-hosted instance started returning 404 for `/v1` routes.
+- Inputs: `packages/rpiv-web-tools/providers/firecrawl.ts`, `packages/rpiv-web-tools/index.test.ts`, and the item's `plan.md`.
+- Wiki pages changed:
+  - `wiki/workflows/upstream-sync.md`: the Firecrawl default endpoint is now `https://api.firecrawl.dev/v2`, and the dual-shape search parsing (`data.web` plus v1 `data[]`) is a fork customization to preserve.
+- Verification: re-read the changed page against the provider source and its tests.
+
 ## [2026-11-22] dream | Gamemaster checkpoint for the Termux install fix
 
 - Trigger: `/dream` run after Gamemaster checkpoint: 261122-1316-make-fork-installable-on-termux-android/direct.

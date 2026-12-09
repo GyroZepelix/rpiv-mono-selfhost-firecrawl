@@ -1,0 +1,14 @@
+schema_version: 2
+id: 261209-1620-migrate-firecrawl-provider-to-v2-api
+title: Migrate Firecrawl provider to v2 API
+kind: work-item
+work_type: bug
+parent: null
+route: quick-plan
+status: completed
+superseded_by: null
+created_at: '2026-12-09T16:20:10+01:00'
+updated_at: '2026-12-09T16:34:27+01:00'
+external_refs: []
+wiki_refs:
+- wiki/workflows/upstream-sync.md

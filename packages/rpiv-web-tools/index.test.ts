@@ -128,9 +128,9 @@ const PROVIDER_MATRIX = [
 		buildResponse: () =>
 			JSON.stringify({
 				success: true,
-				data: [{ title: "T", url: "https://x", description: "snip" }],
+				data: { web: [{ title: "T", url: "https://x", description: "snip" }] },
 			}),
-		emptyResponse: () => JSON.stringify({ success: true, data: [] }),
+		emptyResponse: () => JSON.stringify({ success: true, data: { web: [] } }),
 		authHeader: "Authorization" as string | null,
 	},
 	{
@@ -581,7 +581,7 @@ const FETCH_ERROR_MATRIX: ReadonlyArray<{
 	{
 		provider: "firecrawl",
 		envVar: "FIRECRAWL_API_KEY",
-		fetchUrlMatcher: (u) => u.includes("api.firecrawl.dev/v1/scrape"),
+		fetchUrlMatcher: (u) => u.includes("api.firecrawl.dev/v2/scrape"),
 		label: "Firecrawl",
 	},
 	{
@@ -838,12 +838,12 @@ describe("web_fetch.execute — provider fetch", () => {
 		expect(r?.content[0]).toMatchObject({ text: expect.stringContaining("extracted markdown content") });
 	});
 
-	it("firecrawl fetch uses /v1/scrape endpoint", async () => {
+	it("firecrawl fetch uses /v2/scrape endpoint", async () => {
 		process.env.FIRECRAWL_API_KEY = "k";
 		writeConfig({ provider: "firecrawl" });
 		stubFetch([
 			{
-				match: (u) => u.includes("api.firecrawl.dev/v1/scrape"),
+				match: (u) => u.includes("api.firecrawl.dev/v2/scrape"),
 				response: () =>
 					new Response(
 						JSON.stringify({
@@ -867,7 +867,7 @@ describe("web_fetch.execute — provider fetch", () => {
 		writeConfig({ provider: "firecrawl" });
 		stubFetch([
 			{
-				match: (u) => u.includes("api.firecrawl.dev/v1/scrape"),
+				match: (u) => u.includes("api.firecrawl.dev/v2/scrape"),
 				response: () =>
 					new Response(JSON.stringify({ success: true, data: { metadata: { title: "T" } } }), {
 						status: 200,
@@ -887,7 +887,7 @@ describe("web_fetch.execute — provider fetch", () => {
 		writeConfig({ provider: "firecrawl" });
 		stubFetch([
 			{
-				match: (u) => u.includes("api.firecrawl.dev/v1/scrape"),
+				match: (u) => u.includes("api.firecrawl.dev/v2/scrape"),
 				response: () => new Response(JSON.stringify({ success: false }), { status: 200 }),
 			},
 		]);
@@ -1042,7 +1042,7 @@ describe("config round-trip with all providers", () => {
 		const ctx = createMockCtx({ hasUI: true });
 		(ctx.ui.select as ReturnType<typeof vi.fn>).mockResolvedValueOnce("Firecrawl");
 		(ctx.ui.input as ReturnType<typeof vi.fn>)
-			.mockResolvedValueOnce("https://api.firecrawl.dev/v1")
+			.mockResolvedValueOnce("https://api.firecrawl.dev/v2")
 			.mockResolvedValueOnce("new-firecrawl-key");
 		await captured.commands.get("web-tools")?.handler("", ctx as never);
 		const saved = JSON.parse(readFileSync(CONFIG_PATH, "utf-8"));
@@ -1051,7 +1051,7 @@ describe("config round-trip with all providers", () => {
 		expect(saved.apiKeys.tavily).toBe("tavily-key");
 		expect(saved.apiKeys.jina).toBe("jina-key");
 		expect(saved.apiKeys.firecrawl).toBe("new-firecrawl-key");
-		expect(saved.baseUrls.firecrawl).toBe("https://api.firecrawl.dev/v1");
+		expect(saved.baseUrls.firecrawl).toBe("https://api.firecrawl.dev/v2");
 	});
 });
 
@@ -1257,16 +1257,54 @@ describe("/web-tools command", () => {
 describe("web_search.execute — firecrawl configurable URL", () => {
 	const FIRECRAWL_OK_BODY = JSON.stringify({
 		success: true,
-		data: [{ title: "T", url: "https://result.example", description: "snippet" }],
+		data: { web: [{ title: "T", url: "https://result.example", description: "snippet" }] },
+	});
+
+	async function searchSelfHosted(body: string) {
+		writeConfig({ provider: "firecrawl", baseUrls: { firecrawl: "http://self-hosted:3002/v2" } });
+		stubFetch([
+			{
+				match: (u) => u === "http://self-hosted:3002/v2/search",
+				response: () => new Response(body, { status: 200 }),
+			},
+		]);
+		const { captured } = registerAndCapture();
+		return captured.tools
+			.get("web_search")
+			?.execute?.("tc", { query: "x" }, undefined as never, undefined as never, createMockCtx());
+	}
+
+	it("parses v2 search results from data.web", async () => {
+		const r = await searchSelfHosted(FIRECRAWL_OK_BODY);
+		expect(r?.details).toMatchObject({
+			results: [{ title: "T", url: "https://result.example", snippet: "snippet" }],
+		});
+	});
+
+	it("still parses v1 search results from a top-level data array", async () => {
+		const r = await searchSelfHosted(
+			JSON.stringify({
+				success: true,
+				data: [{ title: "V1", url: "https://v1.example", description: "legacy" }],
+			}),
+		);
+		expect(r?.details).toMatchObject({
+			results: [{ title: "V1", url: "https://v1.example", snippet: "legacy" }],
+		});
+	});
+
+	it("returns no results for an unrecognized search response shape", async () => {
+		const r = await searchSelfHosted(JSON.stringify({ success: true, data: { news: [] } }));
+		expect(r?.content[0]).toMatchObject({ text: expect.stringContaining("No results found") });
 	});
 
 	it("uses env URL (wins over config and default)", async () => {
-		process.env.FIRECRAWL_API_URL = "http://env-firecrawl:3002/v1";
+		process.env.FIRECRAWL_API_URL = "http://env-firecrawl:3002/v2";
 		process.env.FIRECRAWL_API_KEY = "env-key";
-		writeConfig({ provider: "firecrawl", baseUrls: { firecrawl: "http://config-firecrawl:3002/v1" } });
+		writeConfig({ provider: "firecrawl", baseUrls: { firecrawl: "http://config-firecrawl:3002/v2" } });
 		const stub = stubFetch([
 			{
-				match: (u) => u.startsWith("http://env-firecrawl:3002/v1/"),
+				match: (u) => u.startsWith("http://env-firecrawl:3002/v2/"),
 				response: () => new Response(FIRECRAWL_OK_BODY, { status: 200 }),
 			},
 		]);
@@ -1275,14 +1313,14 @@ describe("web_search.execute — firecrawl configurable URL", () => {
 			.get("web_search")
 			?.execute?.("tc", { query: "hello" }, undefined as never, undefined as never, createMockCtx());
 		const callUrl = new URL(stub.calls[0].url);
-		expect(`${callUrl.protocol}//${callUrl.host}${callUrl.pathname}`).toBe("http://env-firecrawl:3002/v1/search");
+		expect(`${callUrl.protocol}//${callUrl.host}${callUrl.pathname}`).toBe("http://env-firecrawl:3002/v2/search");
 	});
 
 	it("falls back to config URL when env is unset", async () => {
-		writeConfig({ provider: "firecrawl", baseUrls: { firecrawl: "http://config-firecrawl:3002/v1" } });
+		writeConfig({ provider: "firecrawl", baseUrls: { firecrawl: "http://config-firecrawl:3002/v2" } });
 		const stub = stubFetch([
 			{
-				match: (u) => u.startsWith("http://config-firecrawl:3002/v1/"),
+				match: (u) => u.startsWith("http://config-firecrawl:3002/v2/"),
 				response: () => new Response(FIRECRAWL_OK_BODY, { status: 200 }),
 			},
 		]);
@@ -1290,7 +1328,7 @@ describe("web_search.execute — firecrawl configurable URL", () => {
 		await captured.tools
 			.get("web_search")
 			?.execute?.("tc", { query: "x" }, undefined as never, undefined as never, createMockCtx());
-		expect(stub.calls[0].url).toContain("http://config-firecrawl:3002/v1/search");
+		expect(stub.calls[0].url).toContain("http://config-firecrawl:3002/v2/search");
 	});
 
 	it("falls back to hosted default URL when neither env nor config is set", async () => {
@@ -1309,7 +1347,7 @@ describe("web_search.execute — firecrawl configurable URL", () => {
 		expect(stub.calls[0].url).toContain(`${FIRECRAWL_DEFAULT_URL}/search`);
 	});
 
-	it.each(["https://api.firecrawl.dev:443/v1", "https://api.firecrawl.dev./v1"])(
+	it.each(["https://api.firecrawl.dev:443/v2", "https://api.firecrawl.dev./v2"])(
 		"requires a key for equivalent Firecrawl Cloud URL %s",
 		async (baseUrl) => {
 			writeConfig({ provider: "firecrawl", baseUrls: { firecrawl: baseUrl } });
@@ -1323,10 +1361,10 @@ describe("web_search.execute — firecrawl configurable URL", () => {
 	);
 
 	it("omits Authorization for self-hosted URL when no key is configured", async () => {
-		writeConfig({ provider: "firecrawl", baseUrls: { firecrawl: "http://self-hosted:3002/v1" } });
+		writeConfig({ provider: "firecrawl", baseUrls: { firecrawl: "http://self-hosted:3002/v2" } });
 		const stub = stubFetch([
 			{
-				match: (u) => u.startsWith("http://self-hosted:3002/v1/"),
+				match: (u) => u.startsWith("http://self-hosted:3002/v2/"),
 				response: () => new Response(FIRECRAWL_OK_BODY, { status: 200 }),
 			},
 		]);
@@ -1341,10 +1379,10 @@ describe("web_search.execute — firecrawl configurable URL", () => {
 
 describe("web_fetch.execute — firecrawl configurable URL", () => {
 	it("uses custom /scrape endpoint without requiring a key", async () => {
-		writeConfig({ provider: "firecrawl", baseUrls: { firecrawl: "http://self-hosted:3002/v1" } });
+		writeConfig({ provider: "firecrawl", baseUrls: { firecrawl: "http://self-hosted:3002/v2" } });
 		const stub = stubFetch([
 			{
-				match: (u) => u === "http://self-hosted:3002/v1/scrape",
+				match: (u) => u === "http://self-hosted:3002/v2/scrape",
 				response: () =>
 					new Response(
 						JSON.stringify({ success: true, data: { markdown: "extracted", metadata: { title: "T" } } }),
@@ -1358,7 +1396,7 @@ describe("web_fetch.execute — firecrawl configurable URL", () => {
 		const r = await captured.tools
 			.get("web_fetch")
 			?.execute?.("tc", { url: "https://example.com" }, undefined as never, undefined as never, createMockCtx());
-		expect(stub.calls[0].url).toBe("http://self-hosted:3002/v1/scrape");
+		expect(stub.calls[0].url).toBe("http://self-hosted:3002/v2/scrape");
 		expect(r?.content[0]).toMatchObject({ text: expect.stringContaining("extracted") });
 	});
 });
@@ -1369,12 +1407,12 @@ describe("/web-tools command — firecrawl", () => {
 		const ctx = createMockCtx({ hasUI: true });
 		(ctx.ui.select as ReturnType<typeof vi.fn>).mockResolvedValueOnce("Firecrawl");
 		const inputMock = ctx.ui.input as ReturnType<typeof vi.fn>;
-		inputMock.mockResolvedValueOnce("http://firecrawl:3002/v1").mockResolvedValueOnce("firecrawl-key");
+		inputMock.mockResolvedValueOnce("http://firecrawl:3002/v2").mockResolvedValueOnce("firecrawl-key");
 		await captured.commands.get("web-tools")?.handler("", ctx as never);
 		const saved = JSON.parse(readFileSync(CONFIG_PATH, "utf-8"));
 		expect(saved).toMatchObject({
 			provider: "firecrawl",
-			baseUrls: { firecrawl: "http://firecrawl:3002/v1" },
+			baseUrls: { firecrawl: "http://firecrawl:3002/v2" },
 			apiKeys: { firecrawl: "firecrawl-key" },
 		});
 		expect(inputMock.mock.calls).toHaveLength(2);
@@ -1393,12 +1431,12 @@ describe("/web-tools command — firecrawl", () => {
 	});
 
 	it("--show surfaces the resolved firecrawl URL and its source", async () => {
-		process.env.FIRECRAWL_API_URL = "http://firecrawl:3002/v1";
+		process.env.FIRECRAWL_API_URL = "http://firecrawl:3002/v2";
 		const { captured } = registerAndCapture();
 		const ctx = createMockCtx({ hasUI: true });
 		await captured.commands.get("web-tools")?.handler("--show", ctx as never);
 		const msg = (ctx.ui.notify as ReturnType<typeof vi.fn>).mock.calls[0][0];
-		expect(msg).toContain("firecrawl url: http://firecrawl:3002/v1");
+		expect(msg).toContain("firecrawl url: http://firecrawl:3002/v2");
 		expect(msg).toContain("source: env");
 	});
 });
@@ -1412,11 +1450,11 @@ describe("FIRECRAWL_PROVIDER_META", () => {
 
 describe("FirecrawlProvider constructor", () => {
 	it("accepts http baseUrl", () => {
-		expect(() => new FirecrawlProvider({ baseUrl: "http://localhost:3002/v1" })).not.toThrow();
+		expect(() => new FirecrawlProvider({ baseUrl: "http://localhost:3002/v2" })).not.toThrow();
 	});
 
 	it("accepts https baseUrl", () => {
-		expect(() => new FirecrawlProvider({ baseUrl: "https://firecrawl.example/v1" })).not.toThrow();
+		expect(() => new FirecrawlProvider({ baseUrl: "https://firecrawl.example/v2" })).not.toThrow();
 	});
 
 	it("rejects file:// scheme", () => {
@@ -1446,7 +1484,7 @@ describe("configureFirecrawl", () => {
 	});
 
 	it("returns null when the user cancels at the API-key prompt", async () => {
-		const { ui } = makeUi(["http://firecrawl:3002/v1", undefined]);
+		const { ui } = makeUi(["http://firecrawl:3002/v2", undefined]);
 		expect(await configureFirecrawl(ui, {})).toBeNull();
 	});
 
@@ -1457,8 +1495,8 @@ describe("configureFirecrawl", () => {
 
 	it("keeps current values when both inputs are empty", async () => {
 		const { ui } = makeUi(["", ""]);
-		expect(await configureFirecrawl(ui, { baseUrl: "http://kept:3002/v1", apiKey: "kept-key" })).toEqual({
-			baseUrl: "http://kept:3002/v1",
+		expect(await configureFirecrawl(ui, { baseUrl: "http://kept:3002/v2", apiKey: "kept-key" })).toEqual({
+			baseUrl: "http://kept:3002/v2",
 			apiKey: "kept-key",
 		});
 	});

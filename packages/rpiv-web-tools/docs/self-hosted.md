@@ -11,19 +11,25 @@ Firecrawl defaults to Firecrawl Cloud, but any Firecrawl-compatible self-hosted
 endpoint can replace it:
 
 ```sh
-export FIRECRAWL_API_URL=http://localhost:3002/v1
+export FIRECRAWL_API_URL=http://localhost:3002/v2
 # Optional for a self-hosted endpoint
 export FIRECRAWL_API_KEY=…
 ```
 
 Base-URL resolution is `FIRECRAWL_API_URL` → `baseUrls.firecrawl` in the config
-file → `https://api.firecrawl.dev/v1`. `/web-tools` prompts for the URL first
+file → `https://api.firecrawl.dev/v2`. `/web-tools` prompts for the URL first
 and the key second.
 
 The Cloud default requires `FIRECRAWL_API_KEY` or `apiKeys.firecrawl`.
 A non-default self-hosted URL may omit the key; in that case the provider sends
 no `Authorization` header. Search requests go to `<base-url>/search` and fetch
 requests go to `<base-url>/scrape`.
+
+The provider speaks the Firecrawl v2 API, so the base URL should end in `/v2`.
+Search reads results from v2's `data.web` and still accepts the v1 `data` array,
+so an older instance whose base URL ends in `/v1` keeps working. A configured
+`/v1` URL is never rewritten automatically; current Firecrawl releases no longer
+serve the v1 routes.
 
 ## SearXNG
 

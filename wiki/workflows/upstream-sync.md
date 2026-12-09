@@ -8,7 +8,8 @@ These are the user's standing "preserve all" customizations. Every sync so far (
 
 - **Root `package.json`**: keep `pi.extensions` listing exactly `./packages/rpiv-web-tools/index.ts` and `./packages/rpiv-ask-user-question/index.ts`. Keep the guarded `prepare` script, `command -v husky >/dev/null 2>&1 && husky || true`. Take every other upstream root change (scripts, versions, overrides).
 - **Firecrawl endpoint and auth**:
-  - The endpoint resolves as `FIRECRAWL_API_URL`, then `baseUrls.firecrawl`, then `https://api.firecrawl.dev/v1`.
+  - The endpoint resolves as `FIRECRAWL_API_URL`, then `baseUrls.firecrawl`, then `https://api.firecrawl.dev/v2`. Firecrawl Cloud retires v1 on 2026-12-10 (HTTP 410 afterward), and current self-hosted images already return 404 for `/v1` routes. Keep the `/v2` default until upstream ships its own v2 migration (upstream 2.16.0 still hardcodes `/v1`).
+  - Search parsing in `providers/firecrawl.ts` (`extractFirecrawlResults`) reads v2 `data.web` and falls back to a v1 `data[]` array; any other shape yields no results. The search-shape tests in the firecrawl configurable-URL block of `packages/rpiv-web-tools/index.test.ts` pin it (spec item `261209-1620-migrate-firecrawl-provider-to-v2-api`).
   - The Cloud hostname requires an API key. A self-hosted host may omit `Authorization`.
   - `providers/index.ts` must keep exporting `configureFirecrawl`, `FIRECRAWL_API_URL_ENV_VAR`, and `FIRECRAWL_DEFAULT_URL`.
 - **Provider visibility is a conflict hotspot**: upstream's shared `isProviderConfigured` counts only an explicit URL for providers that have a `baseUrlEnvVar`. The fork also counts a resolved key for Firecrawl only, so that key-only Firecrawl Cloud stays visible. SearXNG and Ollama declare optional key env vars but stay URL-only. The rule is documented in `.rpiv/guidance/packages/rpiv-web-tools/architecture.md` and pinned by tests in the #204 block of `packages/rpiv-web-tools/index.test.ts`.

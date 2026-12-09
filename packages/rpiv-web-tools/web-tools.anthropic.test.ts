@@ -233,7 +233,7 @@ describe("web_search — fallback provider", () => {
 
 describe("web_fetch — fetchProvider selection", () => {
 	const firecrawlScrape = {
-		match: (u: string) => u === "http://firecrawl.local/v1/scrape",
+		match: (u: string) => u === "http://firecrawl.local/v2/scrape",
 		response: () => json({ success: true, data: { markdown: "scraped", metadata: { title: "T" } } }),
 	};
 
@@ -241,16 +241,16 @@ describe("web_fetch — fetchProvider selection", () => {
 		writeConfig({
 			provider: "anthropic",
 			fetchProvider: "firecrawl",
-			baseUrls: { firecrawl: "http://firecrawl.local/v1" },
+			baseUrls: { firecrawl: "http://firecrawl.local/v2" },
 		});
 		const stub = stubFetch([firecrawlScrape]);
 		const result = await runFetch(register(), "https://example.com/page");
-		expect(stub.calls.map((c) => c.url)).toEqual(["http://firecrawl.local/v1/scrape"]);
+		expect(stub.calls.map((c) => c.url)).toEqual(["http://firecrawl.local/v2/scrape"]);
 		expect(result.content[0].text).toContain("scraped");
 	});
 
 	it("keeps today's behavior when fetchProvider is unset (search-only active → generic HTML)", async () => {
-		writeConfig({ provider: "anthropic", baseUrls: { firecrawl: "http://firecrawl.local/v1" } });
+		writeConfig({ provider: "anthropic", baseUrls: { firecrawl: "http://firecrawl.local/v2" } });
 		const stub = stubFetch([
 			{
 				match: (u) => u === "https://example.com/page",

@@ -95,7 +95,7 @@ the empty string.
 1. The provider's base-URL environment variable (`FIRECRAWL_API_URL`,
    `SEARXNG_URL`, or `OLLAMA_HOST`).
 2. `baseUrls.<provider>` in the config file.
-3. The provider's built-in default (`https://api.firecrawl.dev/v1` for
+3. The provider's built-in default (`https://api.firecrawl.dev/v2` for
    Firecrawl, `http://localhost:8080` for SearXNG, or
    `http://localhost:11434` for Ollama).
 
@@ -182,7 +182,7 @@ fetch still uses the built-in HTML-to-text reader. An unknown name throws.
   "provider": "anthropic",
   "fallbackProvider": "firecrawl",
   "fetchProvider": "firecrawl",
-  "baseUrls": { "firecrawl": "https://firecrawl.example.com/v1" }
+  "baseUrls": { "firecrawl": "https://firecrawl.example.com/v2" }
 }
 ```
 
