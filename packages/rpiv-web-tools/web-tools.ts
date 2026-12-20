@@ -756,8 +756,7 @@ export function registerWebSearchConfigCommand(pi: ExtensionAPI): void {
 			const labelOf = (p: (typeof PROVIDERS)[number]) => {
 				const markers: string[] = [];
 				if (p.name === activeProvider) markers.push("✓");
-				if (p.usesPiLogin && !p.envVar) markers.push("(Pi login required)");
-				else if (hasKey(p)) markers.push("(configured)");
+				if (hasKey(p)) markers.push("(configured)");
 				return markers.length > 0 ? `${p.label} ${markers.join(" ")}` : p.label;
 			};
 

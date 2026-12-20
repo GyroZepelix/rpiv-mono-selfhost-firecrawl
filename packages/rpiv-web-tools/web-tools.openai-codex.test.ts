@@ -472,7 +472,7 @@ describe("registered Codex routing", () => {
 		expect(schema(captured)).not.toContain(codex);
 		const ctx = createMockCtx({ hasUI: true });
 		const command = captured.commands.get("web-tools")!;
-		(ctx.ui.select as ReturnType<typeof vi.fn>).mockResolvedValueOnce("ChatGPT (Codex) (Pi login required)");
+		(ctx.ui.select as ReturnType<typeof vi.fn>).mockResolvedValueOnce("ChatGPT (Codex)");
 		await command.handler("", ctx as never);
 		expect(ctx.ui.input).not.toHaveBeenCalled();
 		expect(readConfig()).toEqual({ ...config, provider: codex });
