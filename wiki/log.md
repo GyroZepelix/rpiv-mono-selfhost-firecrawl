@@ -1,5 +1,11 @@
 # Wiki Log
 
+## [2026-12-20] update | Codex registry compatibility
+
+- Inputs: `packages/rpiv-web-tools/providers/openai-codex.ts`, its registry regression tests and a live working-tree `web_search` check with normal Pi 1.10.0 model configuration.
+- Wiki pages changed: `wiki/conventions/web-tools-verification.md`, `wiki/workflows/upstream-sync.md`, `wiki/log.md`.
+- Verification: the unrelated-model regression failed before the fix and passed afterward. The live tool returned a cited result via `openai-codex` without fallback.
+
 ## [2026-12-20] dream | Web tools verification
 
 - Trigger: Gamemaster checkpoint for `261220-1909-chatgpt-primary-web-search-via-pi-openai-codex/direct`.

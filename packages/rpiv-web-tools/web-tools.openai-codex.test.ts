@@ -1,3 +1,12 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+	createAssistantMessageEventStream,
+	fauxAssistantMessage,
+	InMemoryCredentialStore,
+} from "@earendil-works/pi-ai";
+import { ModelRegistry, ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { createMockCtx, createMockPi, stubFetch } from "@juicesharp/rpiv-test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import registerWebTools, { createSearchProvider } from "./index.ts";
@@ -51,7 +60,11 @@ beforeEach(() => {
 	expect(writeConfig(routing)).toBe(true);
 });
 
-type Hooks = { onPayload(payload: unknown, actual: unknown): unknown; onProviderStreamEvent(event: unknown): void };
+type Hooks = {
+	transformHeaders(headers: Record<string, string>): unknown;
+	onPayload(payload: unknown, actual: unknown): unknown;
+	onProviderStreamEvent(event: unknown): void;
+};
 function fixture(events: unknown[] = success, stopReason = "stop") {
 	const sent = vi.fn();
 	const readKey = vi.fn(() => {
@@ -70,6 +83,7 @@ function fixture(events: unknown[] = success, stopReason = "stop") {
 		getApiKeyForProvider: readKey,
 		streamSimple: vi.fn((actual: unknown, _context: unknown, options: Hooks) => ({
 			result: async () => {
+				options.transformHeaders({});
 				sent(options.onPayload(payload, actual));
 				for (const event of events) options.onProviderStreamEvent(event);
 				return { stopReason, ...(stopReason === "error" && { errorMessage: secret }) };
@@ -115,6 +129,7 @@ describe("openai-codex subscription provider", () => {
 			transport: "sse",
 			maxRetries: 0,
 			cacheRetention: "none",
+			transformHeaders: expect.any(Function),
 			onPayload: expect.any(Function),
 			onProviderStreamEvent: expect.any(Function),
 		});
@@ -144,13 +159,56 @@ describe("openai-codex subscription provider", () => {
 		]);
 	});
 
+	// Keep Pi's real models.json composition, auth checks and request preparation.
+	// Stub only the provider transport, after Pi has applied any configured headers.
+	it.each([
+		["unrelated model override", { modelOverrides: { "gpt-6-sol": { contextWindow: 64000 } } }, true],
+		["provider headers", { headers: { "X-Extra": secret } }, false],
+		["search model headers", { modelOverrides: { [model.id]: { headers: { Authorization: secret } } } }, false],
+	] as const)("checks the effective Codex route with models.json: %s", async (_label, config, allowed) => {
+		const dir = mkdtempSync(join(tmpdir(), "rpiv-codex-"));
+		try {
+			const modelsPath = join(dir, "models.json");
+			writeFileSync(modelsPath, JSON.stringify({ providers: { [codex]: config } }));
+			const credentials = new InMemoryCredentialStore();
+			await credentials.modify(codex, async () => ({
+				type: "oauth",
+				access: secret,
+				refresh: secret,
+				expires: Date.now() + 3600000,
+			}));
+			const runtime = await ModelRuntime.create({ credentials, modelsPath, allowModelNetwork: false });
+			const modelRegistry = new ModelRegistry(runtime);
+			expect(modelRegistry.getError()).toBeUndefined();
+			const dispatch = vi
+				.spyOn(modelRegistry.getProvider(codex)!, "streamSimple")
+				.mockImplementation((actual, _, hooks) => {
+					hooks?.onPayload?.(payload, actual);
+					for (const event of success) hooks?.onProviderStreamEvent?.(event, actual);
+					const stream = createAssistantMessageEventStream();
+					stream.push({ type: "done", reason: "stop", message: fauxAssistantMessage("done") });
+					return stream;
+				});
+			const result = createSearchProvider(codex, {}).search("node", 2, undefined, { modelRegistry });
+			if (allowed) {
+				await expect(result).resolves.toMatchObject({ results: [{ url: official }] });
+				expect(dispatch).toHaveBeenCalledTimes(1);
+			} else {
+				await expect(result).rejects.toThrow(/ChatGPT search/);
+				expect(dispatch).not.toHaveBeenCalled();
+			}
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	it("rejects a missing registry", async () => {
 		await expect(createSearchProvider(codex, {}).search("node", 2)).rejects.toThrow(/login openai-codex/);
 	});
 	it.each([
 		["unknown model", { find: () => undefined }],
 		["unavailable model", { getAvailable: () => [] }],
-		["models.json composed copy", { getAvailable: () => [{ ...model }] }],
+		["different available endpoint", { getAvailable: () => [{ ...model, baseUrl: "https://wrong.example" }] }],
 		["wrong provider", { getProvider: () => ({ ...provider, id: "openai" }) }],
 		["non-subscription", { getProvider: () => ({ ...provider, auth: { oauth: { isSubscription: false } } }) }],
 		["API-key capable override", { getProvider: () => ({ ...provider, auth: { ...provider.auth, apiKey: {} } }) }],
@@ -187,6 +245,15 @@ describe("openai-codex subscription provider", () => {
 		registry.getAvailable = () => [replacement];
 		await expect(run()).rejects.toThrow(/login openai-codex/);
 		expect(registry.streamSimple).not.toHaveBeenCalled();
+	});
+	it("rejects dispatch if Pi skips the resolved header check", async () => {
+		const { registry, run, sent } = fixture();
+		const original = registry.streamSimple.getMockImplementation()!;
+		registry.streamSimple.mockImplementation((actual, context, hooks) =>
+			original(actual, context, { ...hooks, transformHeaders: () => ({}) }),
+		);
+		await expect(run()).rejects.toThrow(/verified web citations/);
+		expect(sent).not.toHaveBeenCalled();
 	});
 	it("rechecks the actual request route in onPayload", async () => {
 		const { registry, run, sent } = fixture();

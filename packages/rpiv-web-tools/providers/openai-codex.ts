@@ -16,9 +16,19 @@ export const OPENAI_CODEX_PROVIDER_META: ProviderMeta = {
 
 type Registry = NonNullable<SearchContext["modelRegistry"]>;
 
-// No auth resolution here: Pi owns both login and refresh. In Pi 1.4/1.10 a
-// models.json overlay (even headers alone) rebuilds the model on each lookup;
-// only accept the exact catalog object from the available-model snapshot.
+// A models.json entry for a different Codex model can rebuild the entire
+// catalog on each lookup. Compare the effective route, not object identity.
+function isSearchModel(model: NonNullable<ReturnType<Registry["find"]>>) {
+	return (
+		model.provider === PROVIDER &&
+		model.id === MODEL &&
+		model.type === "chat" &&
+		model.api === "openai-codex-responses" &&
+		model.baseUrl === BASE_URL &&
+		model.headers === undefined
+	);
+}
+
 function subscriptionModel(registry: Registry) {
 	const model = registry.find(PROVIDER, MODEL);
 	const provider = registry.getProvider(PROVIDER);
@@ -31,13 +41,9 @@ function subscriptionModel(registry: Registry) {
 		provider.headers !== undefined ||
 		provider.auth.apiKey !== undefined ||
 		provider.auth.oauth?.isSubscription !== true ||
-		model?.provider !== PROVIDER ||
-		model.id !== MODEL ||
-		model.type !== "chat" ||
-		model.api !== "openai-codex-responses" ||
-		model.baseUrl !== BASE_URL ||
-		model.headers !== undefined ||
-		!registry.getAvailable().includes(model) ||
+		!model ||
+		!isSearchModel(model) ||
+		!registry.getAvailable().some(isSearchModel) ||
 		status.source !== "stored" ||
 		status.configured !== true ||
 		registry.isUsingOAuth(model) !== true
@@ -167,6 +173,7 @@ export class OpenAICodexProvider implements SearchProvider {
 
 			failure = SEARCH_ERROR;
 			const capture = captureSearch();
+			let headersChecked = false;
 			let prepared = false;
 			const prompt = `Use web_search to answer the query below. Give a short answer based only on search results, with inline web search citations to up to ${maxResults} distinct sources.\n\nQuery: ${query}`;
 			const stream = registry.streamSimple(
@@ -179,11 +186,19 @@ export class OpenAICodexProvider implements SearchProvider {
 					transport: "sse",
 					maxRetries: 0,
 					cacheRetention: "none",
+					// Pi merges provider and model header overrides only at dispatch.
+					// The built-in Codex adapter adds its own auth after this hook.
+					transformHeaders(headers) {
+						if (Object.keys(headers).length) throw new Error(SEARCH_ERROR);
+						headersChecked = true;
+						return headers;
+					},
 					onPayload(payload, actual) {
 						if (
 							prepared ||
-							actual !== model ||
-							subscriptionModel(registry) !== model ||
+							!headersChecked ||
+							!isSearchModel(actual) ||
+							!subscriptionModel(registry) ||
 							!record(payload) ||
 							payload.model !== MODEL ||
 							payload.store !== false ||

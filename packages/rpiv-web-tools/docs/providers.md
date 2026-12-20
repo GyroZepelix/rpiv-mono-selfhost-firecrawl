@@ -119,7 +119,9 @@ Sign in through Pi with `/login openai-codex` and select **ChatGPT (Codex)**
 in `/web-tools`. This requires the fork, not the upstream npm release. No key
 prompt appears. Pi handles authentication and refresh for its built-in
 `openai-codex` subscription route; searches count against plan limits. The
-separate `openai` login, API keys and provider overrides are not substitutes.
+separate `openai` login and API keys are not substitutes. Other Codex models
+can be customized in `models.json`. Search rejects alternate endpoints and
+custom headers on its own route.
 The picker and `--show` do not verify login. The schema offers `openai-codex`
 when active or set as the search fallback.
 
