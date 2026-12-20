@@ -101,9 +101,28 @@ Each field is independent: omit one and its built-in default is kept.
 on the next Pi session start. Provider and key config, by contrast, is re-read
 on every tool call — switching provider or key needs no restart.
 
+## ChatGPT search with Firecrawl
+
+In this fork, run `/login openai-codex` in Pi. Merge these three fields into
+the effective file, keeping existing keys, Firecrawl endpoint and other settings:
+
+```json
+{
+  "provider": "openai-codex",
+  "fallbackProvider": "firecrawl",
+  "fetchProvider": "firecrawl"
+}
+```
+
+Brave remains the package default. Check `WEB_SEARCH_PROVIDER` first: it wins
+over `provider`. Make sure Firecrawl is already configured for your instance or
+Cloud. When default search fails the query can also go to Firecrawl; ordinary
+non-intercepted `web_fetch` calls use Firecrawl directly. Restart Pi to refresh
+the schema after editing the file. See [Codex requirements](providers.md#chatgpt-codex-fork).
+
 ## `/web-tools`
 
-Description: *Configure the search provider and API key used by `web_search`*.
+Description: *Choose a web_search provider (Pi login, API key or URL)*.
 
 Running it with no arguments opens a provider picker (active provider first with
 `✓`, already-configured providers suffixed `(configured)`), then prompts for
@@ -111,7 +130,8 @@ that provider's API key. Pressing Enter on an empty input keeps the existing key
 while still persisting the provider switch. Firecrawl, SearXNG, and Ollama
 drive their own flow instead: base URL first, then the optional key. Anthropic
 (fork) asks for one optional key; Enter keeps an existing key or leaves it
-unset so searches use Pi's Anthropic login. `fallbackProvider`,
+unset so searches use Pi's Anthropic login. ChatGPT (Codex) selects the provider
+without a key prompt or login check, preserving legacy keys. `fallbackProvider`,
 `fetchProvider`, and `anthropic.*` have no prompts; edit the file.
 
 The command requires an interactive session; without one it reports
@@ -126,7 +146,8 @@ The only flag. It prints the resolved configuration without changing anything:
 - `fallback provider`, `fetch provider` (`(not set) (uses active provider)` when
   unset), and `anthropic model` (the configured model, or the default
   preference list) — fork lines
-- one line per provider: the resolved key masked as first four characters,
+- `openai-codex`: Pi login required, not checked; no key accepted
+- one line per key-capable provider: the resolved key masked as first four characters,
   `...`, last four characters — with the env-var and config-file values shown
   separately so you can see which one won. Unset values render `(not set)`
 - one `<provider> url: <resolved> (source: …)` line for each provider that

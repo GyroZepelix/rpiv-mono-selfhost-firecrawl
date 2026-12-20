@@ -281,6 +281,18 @@ describe("web_search provider enum — Anthropic visibility", () => {
 		expect(providerEnum(register())).toEqual(["brave"]);
 	});
 
+	it("does not expose Firecrawl solely as fallback, but honors its URL, Cloud key and active selection", () => {
+		const routing = { provider: "anthropic", fallbackProvider: "firecrawl" };
+		writeConfig(routing);
+		expect(providerEnum(register())).toEqual(["anthropic"]);
+		writeConfig({ ...routing, baseUrls: { firecrawl: "http://firecrawl.local/v2" } });
+		expect(providerEnum(register())).toEqual(["anthropic", "firecrawl"]);
+		writeConfig({ ...routing, apiKeys: { firecrawl: "cloud-key" } });
+		expect(providerEnum(register())).toEqual(["anthropic", "firecrawl"]);
+		writeConfig({ provider: "firecrawl", fallbackProvider: " anthropic " });
+		expect(providerEnum(register())).toEqual(["firecrawl", "anthropic"]);
+	});
+
 	it("is listed when active, when the configured fallback, or when a key resolves", () => {
 		writeConfig({ provider: "anthropic" });
 		expect(providerEnum(register())).toEqual(["anthropic"]);

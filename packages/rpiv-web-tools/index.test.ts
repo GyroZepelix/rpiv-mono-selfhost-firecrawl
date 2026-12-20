@@ -1183,6 +1183,7 @@ describe("/web-tools command", () => {
 			"SearXNG",
 			"Ollama",
 			"Anthropic",
+			"ChatGPT (Codex) (Pi login required)",
 		]);
 		expect(labels.filter((l) => l.includes("✓"))).toHaveLength(1);
 

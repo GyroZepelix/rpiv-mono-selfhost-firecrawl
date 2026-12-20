@@ -15,7 +15,7 @@ Let the model answer from the live web instead of its training data.
 `rpiv-web-tools` adds two tools to [Pi Agent](https://github.com/badlogic/pi-mono):
 `web_search`, which queries a search API and returns titled results with URLs and
 snippets, and `web_fetch`, which reads an http/https page as text. You pick one
-of ten backends with `/web-tools`, or point Firecrawl, SearXNG, or Ollama at an
+of the backends with `/web-tools`, or point Firecrawl, SearXNG, or Ollama at an
 instance you run yourself so your queries never leave your network.
 
 ## Install
@@ -36,7 +36,7 @@ SearXNG, and local Ollama can run without a vendor key. Run:
 ```
 
 Pick a provider from the list and enter its API key or instance URL. Sign-up
-links for all ten backends are in [Providers](https://github.com/juicesharp/rpiv-mono/blob/main/packages/rpiv-web-tools/docs/providers.md); `brave` is the default. The active
+links and login requirements are in [Providers](docs/providers.md); `brave` is the default. The active
 provider is listed first with `✓`, and any provider you have already configured
 is marked `(configured)`. Selecting Firecrawl, SearXNG, or Ollama prompts for a
 base URL first; each supports an instance you run yourself.
@@ -60,6 +60,11 @@ works with no API key at all.
 - **Ten backends, one switch, keys never lost** — Brave, Tavily, Serper, Exa,
   You.com, Jina, Firecrawl, Perplexity, SearXNG and Ollama. Keys are stored per
   provider, so switching backends preserves every other one.
+- **ChatGPT search (fork only)** — with this fork loaded, run `/login openai-codex`
+  in Pi and select **ChatGPT (Codex)** in `/web-tools`. Uses the subscription
+  from any chat model, without an API key. Only cited links are returned. See
+  [ChatGPT search with Firecrawl](docs/configuration.md#chatgpt-search-with-firecrawl)
+  for local primary, fallback and fetch settings.
 - **Claude's own web search (fork addition)** — the `anthropic` provider runs
   Anthropic's server-side web search through Pi's Anthropic login (billed to a
   Claude subscription with `@gotgenes/pi-anthropic-auth`) or an Anthropic API
@@ -109,7 +114,7 @@ start.
 
 - [Tool reference](https://github.com/juicesharp/rpiv-mono/blob/main/packages/rpiv-web-tools/docs/tools.md) — full `web_search` / `web_fetch` schemas,
   result envelopes, dispatch order, truncation, and the host guard.
-- [Providers](https://github.com/juicesharp/rpiv-mono/blob/main/packages/rpiv-web-tools/docs/providers.md) — all ten backends with sign-up links and key
+- [Providers](docs/providers.md) — backends with sign-up links and key
   variable names, plus the exact resolution order for the active provider, its
   key, and its base URL.
 - [Self-hosted backends](https://github.com/juicesharp/rpiv-mono/blob/main/packages/rpiv-web-tools/docs/self-hosted.md) — Firecrawl, SearXNG, and Ollama setup,

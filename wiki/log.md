@@ -1,5 +1,27 @@
 # Wiki Log
 
+## [2026-12-20] dream | Web tools verification
+
+- Trigger: Gamemaster checkpoint for `261220-1909-chatgpt-primary-web-search-via-pi-openai-codex/direct`.
+- Inputs: archived Firecrawl v2 and Codex verification, the two approved Codex probes and offline Pi package resolution.
+- Wiki pages changed: `wiki/conventions/web-tools-verification.md`, `wiki/observations.md`, `wiki/index.md`. The episode is discoverable through `wiki/dreams/episodes.jsonl`.
+- Disposition: MOVE `wiki/observations.md` "provider change from the working tree before pushing" - a second Git-install mismatch corroborated the distinction between local provider proof and installed routing.
+- Verification: compare the new guidance with both verification records; run the snapshot gate and memory safety scan.
+
+## [2026-12-20] update | ChatGPT search fork keep-list
+
+- Trigger: preserve subscription-only Codex search and shared login-aware visibility across upstream merges.
+- Inputs: `packages/rpiv-web-tools/providers/openai-codex.ts`, `web-tools.ts`, package tests and verification for item `261220-1909-chatgpt-primary-web-search-via-pi-openai-codex`.
+- Wiki pages changed: `wiki/workflows/upstream-sync.md`, `wiki/log.md`.
+- Verification: checked the keep-list against the local implementation, passing package suite and isolated Pi search proof. No deployment or activation is implied.
+
+## [2026-12-20] research | Pi ChatGPT subscription routes and search evidence
+
+- Trigger: compare Pi's Codex and direct ChatGPT logins for hosted web search.
+- Inputs: Pi 1.4.0 and 1.10.0 provider, registry and catalog sources, OpenAI documentation, Pi issues and extension READMEs linked in the research page.
+- Wiki pages changed: `wiki/research/pi-chatgpt-search.md`, `wiki/index.md`, `wiki/log.md`.
+- Verification: compared the local adapters and catalog entries with published documentation. User reports are labeled separately. No account-specific search was tested.
+
 ## [2026-12-09] dream | Gamemaster checkpoint for the Firecrawl v2 migration
 
 - Trigger: `/dream` run after Gamemaster checkpoint: 261209-1620-migrate-firecrawl-provider-to-v2-api/direct.

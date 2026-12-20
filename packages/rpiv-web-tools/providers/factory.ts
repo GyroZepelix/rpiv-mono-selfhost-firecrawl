@@ -4,6 +4,7 @@ import { ExaProvider } from "./exa.ts";
 import { FirecrawlProvider } from "./firecrawl.ts";
 import { JinaProvider } from "./jina.ts";
 import { OllamaProvider } from "./ollama.ts";
+import { OpenAICodexProvider } from "./openai-codex.ts";
 import { PerplexityProvider } from "./perplexity.ts";
 import { SearxngProvider } from "./searxng.ts";
 import { SerperProvider } from "./serper.ts";
@@ -23,7 +24,7 @@ export interface ProviderSettings {
 }
 
 // The return union mirrors the role split: Brave/Serper/SearXNG/Perplexity/
-// Anthropic are search-only (SearchProvider); the other six expose native fetch endpoints too
+// Anthropic/Codex are search-only; the other six expose native fetch endpoints too
 // (FullProvider). Consumers narrow with `"fetch" in provider` when they need
 // to dispatch on capability.
 export function createSearchProvider(
@@ -31,6 +32,7 @@ export function createSearchProvider(
 	creds: ProviderCredentials,
 	settings: ProviderSettings = {},
 ): SearchProvider | FullProvider {
+	if (name === "openai-codex") return new OpenAICodexProvider();
 	const apiKey = creds.apiKey ?? "";
 	switch (name) {
 		case "brave":

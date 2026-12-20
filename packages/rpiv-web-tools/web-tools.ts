@@ -1,7 +1,7 @@
 /**
  * rpiv-web-tools — body
  *
- * Provides `web_search` and `web_fetch` tools backed by ten configurable
+ * Provides `web_search` and `web_fetch` tools backed by configurable
  * providers, plus the `/web-tools` slash command for provider, API key, and
  * endpoint configuration.
  *
@@ -28,12 +28,7 @@ import { Type } from "typebox";
 import { getConfigPath, readConfig, type WebToolsConfig, writeConfig } from "./providers/config.ts";
 import { createSearchProvider } from "./providers/factory.ts";
 import { fetchViaGenericHtml } from "./providers/fetch-helpers.ts";
-import {
-	ANTHROPIC_PROVIDER_META,
-	ANTHROPIC_SEARCH_MODELS,
-	FIRECRAWL_PROVIDER_META,
-	PROVIDERS,
-} from "./providers/index.ts";
+import { ANTHROPIC_SEARCH_MODELS, FIRECRAWL_PROVIDER_META, PROVIDERS } from "./providers/index.ts";
 import { GITHUB_TOKEN_ENV_VAR, getActiveGitHubInterceptor, getInterceptors } from "./providers/interceptors/index.ts";
 import type {
 	FetchResponse,
@@ -95,7 +90,7 @@ export const DEFAULT_WEB_SEARCH_GUIDELINES: string[] = [
 	'Use the current year from "Current date:" in your context when searching for recent information or documentation.',
 	'After answering using search results, include a "Sources:" section listing relevant URLs as markdown hyperlinks: [Title](URL). Never skip this.',
 	"Domain filtering is supported to include or block specific websites.",
-	"If no API key is configured, ask the user to run /web-tools before proceeding.",
+	"For missing credentials, ask the user to run /web-tools or use Pi's /login for a login-based provider.",
 ];
 
 export const DEFAULT_WEB_FETCH_SNIPPET = "Fetch and read content from a specific URL";
@@ -121,7 +116,7 @@ function envApiKey(meta: ProviderMeta): string | undefined {
 
 function resolveProviderApiKey(providerName: string, config: WebToolsConfig): string | undefined {
 	const meta = PROVIDERS.find((p) => p.name === providerName);
-	if (!meta) return undefined;
+	if (!meta?.envVar) return undefined;
 
 	const envKey = envApiKey(meta);
 	if (envKey) return envKey;
@@ -178,10 +173,9 @@ function getVisibleProviderNames(config: WebToolsConfig): {
 	const configured = PROVIDERS.filter((meta) => isProviderConfigured(meta, config)).map((meta) => meta.name);
 	const names = configured.filter((name) => name !== active.name);
 	if (KNOWN_PROVIDER_NAMES.includes(active.name)) names.unshift(active.name);
-	// Anthropic can run on Pi's login, which is not probed at registration, so
-	// it is also listed when it is the configured search fallback (fork).
-	const anthropic = ANTHROPIC_PROVIDER_META.name;
-	if (config.fallbackProvider?.trim() === anthropic && !names.includes(anthropic)) names.push(anthropic);
+	const fallbackName = config.fallbackProvider?.trim();
+	const fallback = PROVIDERS.find((meta) => meta.name === fallbackName);
+	if (fallback?.usesPiLogin && !names.includes(fallback.name)) names.push(fallback.name);
 	if (names.length === 0) names.push(DEFAULT_PROVIDER_NAME);
 	return { active, names };
 }
@@ -190,7 +184,7 @@ function providerSelectionDescription(names: readonly string[], active: { name: 
 	return (
 		"Search provider to use for this call only, overriding the active provider set via /web-tools. " +
 		`Configured providers: ${names.join(", ")}. Default provider: ${active.name} (source: ${active.source}). ` +
-		"Omit to use the configured active provider. The named provider must have its API key/URL configured or the call throws."
+		"Omit to use the configured active provider. A named provider needs its own Pi login, API key or URL; no fallback."
 	);
 }
 
@@ -298,7 +292,8 @@ async function searchWithFallback(
 		return { providerName: primary.providerName, response };
 	} catch (primaryError) {
 		const fallbackName = config.fallbackProvider?.trim();
-		if (override !== undefined || signal?.aborted || !fallbackName || fallbackName === primary.providerName) {
+		const aborted = signal?.aborted || (primaryError instanceof Error && primaryError.name === "AbortError");
+		if (override !== undefined || aborted || !fallbackName || fallbackName === primary.providerName) {
 			throw primaryError;
 		}
 		const fallback = instantiateProvider(config, fallbackName);
@@ -685,6 +680,10 @@ function formatShowConfigMessage(current: WebToolsConfig): string {
 	);
 
 	for (const meta of PROVIDERS) {
+		if (meta.usesPiLogin && !meta.envVar) {
+			lines.push(`  ${meta.name}: Pi login required (/login ${meta.name}; not checked)`);
+			continue;
+		}
 		const envKey = envApiKey(meta);
 		const configKey = current.apiKeys?.[meta.name]?.trim();
 		const legacyKey = meta.name === LEGACY_TOP_LEVEL_KEY_PROVIDER ? current.apiKey?.trim() : undefined;
@@ -734,7 +733,7 @@ function refreshWebSearchSchema(pi: ExtensionAPI): void {
 
 export function registerWebSearchConfigCommand(pi: ExtensionAPI): void {
 	pi.registerCommand(WEB_TOOLS_COMMAND_NAME, {
-		description: "Configure the search provider and API key used by web_search",
+		description: "Choose a web_search provider (Pi login, API key or URL)",
 		handler: async (args, ctx) => {
 			if (!ctx.hasUI) {
 				ctx.ui?.notify?.(`/${WEB_TOOLS_COMMAND_NAME} requires interactive mode`, "error");
@@ -757,7 +756,8 @@ export function registerWebSearchConfigCommand(pi: ExtensionAPI): void {
 			const labelOf = (p: (typeof PROVIDERS)[number]) => {
 				const markers: string[] = [];
 				if (p.name === activeProvider) markers.push("✓");
-				if (hasKey(p)) markers.push("(configured)");
+				if (p.usesPiLogin && !p.envVar) markers.push("(Pi login required)");
+				else if (hasKey(p)) markers.push("(configured)");
 				return markers.length > 0 ? `${p.label} ${markers.join(" ")}` : p.label;
 			};
 
@@ -781,11 +781,13 @@ export function registerWebSearchConfigCommand(pi: ExtensionAPI): void {
 			// Providers that declare a `configure` callback own their prompt flow
 			// (Firecrawl/SearXNG/Ollama: URL prompt then optional key). The orchestrator
 			// dispatches generically and owns persistence + notifications.
-			if (selectedMeta.configure) {
-				const result = await selectedMeta.configure(ctx.ui, {
-					baseUrl: current.baseUrls?.[selectedProvider],
-					apiKey: current.apiKeys?.[selectedProvider],
-				});
+			if (selectedMeta.configure || !selectedMeta.envVar) {
+				const result = selectedMeta.configure
+					? await selectedMeta.configure(ctx.ui, {
+							baseUrl: current.baseUrls?.[selectedProvider],
+							apiKey: current.apiKeys?.[selectedProvider],
+						})
+					: {};
 				if (!result) {
 					ctx.ui.notify("Web search config unchanged", "info");
 					return;
@@ -798,7 +800,7 @@ export function registerWebSearchConfigCommand(pi: ExtensionAPI): void {
 					}),
 					...(result.apiKey ? { apiKeys: { ...current.apiKeys, [selectedProvider]: result.apiKey } } : {}),
 				};
-				delete (toSave as { apiKey?: string }).apiKey;
+				if (selectedMeta.envVar) delete (toSave as { apiKey?: string }).apiKey;
 				if (!saveConfig(toSave)) {
 					ctx.ui.notify(
 						`Failed to save ${selectedMeta.label} config to ${CONFIG_PATH} — disk write failed`,

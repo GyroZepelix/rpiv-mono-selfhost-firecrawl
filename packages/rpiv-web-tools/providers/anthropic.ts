@@ -54,6 +54,7 @@ export const ANTHROPIC_PROVIDER_META: ProviderMeta = {
 	name: "anthropic",
 	label: "Anthropic",
 	envVar: ANTHROPIC_API_KEY_ENV_VAR,
+	usesPiLogin: true,
 	roles: ["search"],
 	configure: (ui, current) => configureAnthropic(ui, current),
 };

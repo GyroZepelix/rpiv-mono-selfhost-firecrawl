@@ -14,9 +14,7 @@ export interface SearchResponse {
 	answer?: string;
 }
 
-// Pi context the orchestrator hands to `search()`. Providers that need Pi
-// itself (Anthropic: the model registry, so searches run through Pi's login)
-// read it; every other provider ignores the argument.
+// Anthropic and ChatGPT use the registry for searches through Pi's login.
 export interface SearchContext {
 	modelRegistry?: ExtensionContext["modelRegistry"];
 }
@@ -36,7 +34,7 @@ export interface FetchResponse {
 export interface SearchProvider {
 	readonly name: string;
 	readonly label: string;
-	readonly envVar: string;
+	readonly envVar?: string;
 	search(query: string, maxResults: number, signal?: AbortSignal, context?: SearchContext): Promise<SearchResponse>;
 }
 
@@ -101,6 +99,8 @@ export interface ProviderMeta {
 	name: string;
 	label: string;
 	envVar?: string;
+	// Login-capable fallbacks stay visible without probing Pi at registration.
+	usesPiLogin?: boolean;
 	fallbackEnvVar?: string;
 	baseUrlEnvVar?: string;
 	defaultBaseUrl?: string;

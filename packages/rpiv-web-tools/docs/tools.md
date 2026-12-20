@@ -42,6 +42,9 @@ above `10` become `10`, and an omitted value becomes `5`.
 }
 ```
 
+`openai-codex` returns only service-cited HTTP(S) results with empty snippets
+and no `answer`. Missing search or citation evidence is an error, not zero hits.
+
 When the fallback provider served the call (fork, see
 [providers.md](providers.md#search-fallback)), the text starts with a one-line
 `Note:` naming the failed default, its error, and the fallback.
@@ -55,7 +58,8 @@ When the provider returns zero results, the envelope collapses to
 | Condition | Message shape |
 | --- | --- |
 | Resolved provider has no key | `EXA_API_KEY is not set. Run /web-tools to configure, or export the env var.` |
-| Unknown provider name | `Unknown web_search provider: "<name>". Valid providers: brave, tavily, serper, exa, youcom, jina, firecrawl, perplexity, searxng, ollama, anthropic.` |
+| Unknown provider name | `Unknown web_search provider: "<name>". Valid providers: brave, tavily, serper, exa, youcom, jina, firecrawl, perplexity, searxng, ollama, anthropic, openai-codex.` |
+| Codex route or search not verified | `ChatGPT search needs Pi's built-in openai-codex subscription login…` or `ChatGPT search did not complete with verified web citations.` |
 | Provider API returns non-2xx | vendor-specific, with the status code |
 
 ### Per-call `provider` override
@@ -63,15 +67,15 @@ When the provider returns zero results, the envelope collapses to
 The optional `provider` parameter routes a single call to a different configured
 backend without mutating persisted config and without a session restart. At tool
 registration, the schema exposes only providers with a resolved API key or
-explicit base URL, plus the active provider. The provider description identifies
+explicit base URL, plus the active provider and a Pi-login-capable fallback. The provider description identifies
 the default provider and its source (`env`, `config`, or `default`). Saving in
 `/web-tools` re-registers the tool, so the list follows the new configuration
 without a restart; environment-variable changes take effect on the next start.
 
 The named provider must have its own credentials — the override does **not**
-inherit the active provider's key, and an unconfigured target throws the usual
-`… is not set` error rather than silently falling back, so the caller can detect
-the misconfiguration.
+inherit the active provider's key, and an unconfigured target throws rather
+than silently falling back. `provider: "openai-codex"` requires the Pi Codex
+subscription login, not an OpenAI API key.
 
 An override also short-circuits the `WEB_SEARCH_PROVIDER` environment variable
 entirely: that tier is neither read nor validated when an override is present,

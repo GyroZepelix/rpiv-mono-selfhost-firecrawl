@@ -1,10 +1,10 @@
 # Providers and credential resolution
 
-The ten search backends `rpiv-web-tools` ships with, what each one needs, and the
+The search backends `rpiv-web-tools` ships with, what each one needs, and the
 exact order in which the active provider, its API key, and its base URL are
 resolved.
 
-## The ten providers
+## Providers
 
 One is active at a time. Switching backends never discards the other backends'
 keys — they are stored per provider under `apiKeys.<name>`.
@@ -21,7 +21,7 @@ keys — they are stored per provider under `apiKeys.<name>`.
 | Perplexity | `perplexity` | `PERPLEXITY_API_KEY` | [docs.perplexity.ai](https://docs.perplexity.ai/) | built-in HTTP → text, honours `raw` |
 | SearXNG | `searxng` | `SEARXNG_API_KEY` (optional) | self-hosted — see [self-hosted.md](self-hosted.md) | built-in HTTP → text, honours `raw` |
 | Ollama | `ollama` | `OLLAMA_API_KEY` (optional locally) | local or [ollama.com](https://ollama.com) | native extraction |
-
+| ChatGPT (Codex, fork) | `openai-codex` | none | Pi `/login openai-codex` (subscription only) | none — search only; see `fetchProvider` |
 | Anthropic (fork) | `anthropic` | `ANTHROPIC_API_KEY` (optional with Pi's Anthropic login) | Pi `/login anthropic` or [console.anthropic.com](https://console.anthropic.com) | none — search only; see `fetchProvider` |
 
 Firecrawl, SearXNG, and Ollama also take a base URL (`FIRECRAWL_API_URL`,
@@ -33,7 +33,7 @@ All three are covered in [self-hosted.md](self-hosted.md).
 Four tiers, first match wins:
 
 1. **The `provider` parameter on a single `web_search` call.** Validated against
-   the ten known names; an unknown name throws. When present, tiers 2–4 are not
+   the known names; an unknown name throws. When present, tiers 2–4 are not
    consulted at all.
 2. **`WEB_SEARCH_PROVIDER`** environment variable. Trimmed; a whitespace-only
    value counts as unset. Validated *only when it is the resolving tier*, so a
@@ -46,12 +46,12 @@ Four tiers, first match wins:
 (`env`, `config`, or `default`), so you can see which tier won. The model-facing
 `web_search` schema uses the same resolution and labels this provider as the
 default; it exposes only providers configured with a key or explicit base URL,
-plus the active provider.
+plus the active provider and a configured Pi-login-capable fallback.
 
 An unknown name at tier 1 or tier 2 throws:
 
 ```
-Unknown web_search provider: "bravo". Valid providers: brave, tavily, serper, exa, youcom, jina, firecrawl, perplexity, searxng, ollama, anthropic.
+Unknown web_search provider: "bravo". Valid providers: brave, tavily, serper, exa, youcom, jina, firecrawl, perplexity, searxng, ollama, anthropic, openai-codex.
 ```
 
 Tiers 3 and 4 are not validated at resolution time — a typo in the config file
@@ -75,8 +75,8 @@ first match wins:
 Every environment value is trimmed, so an empty or whitespace-only variable is
 treated as unset and resolution falls through to the next tier.
 
-There is **no cross-provider fallback**. If a provider that requires a key has
-none, the call throws:
+Keys are never shared across providers. A missing required key throws, which
+can trigger the [configured search fallback](#search-fallback) on default calls:
 
 ```
 EXA_API_KEY is not set. Run /web-tools to configure, or export the env var.
@@ -112,6 +112,28 @@ indicates the setting has never been touched. Firecrawl also counts a resolved
 key on its own, because its default URL is the hosted Cloud endpoint. SearXNG
 and Ollama need an explicit URL even when an optional key is set. The same rule
 decides which providers the `web_search` schema exposes.
+
+## ChatGPT (Codex, fork)
+
+Sign in through Pi with `/login openai-codex` and select **ChatGPT (Codex)**
+in `/web-tools`. This requires the fork, not the upstream npm release. No key
+prompt appears. Pi handles authentication and refresh for its built-in
+`openai-codex` subscription route; searches count against plan limits. The
+separate `openai` login, API keys and provider overrides are not substitutes.
+The picker and `--show` do not verify login. The schema offers `openai-codex`
+when active or set as the search fallback.
+
+Each search uses `gpt-6.1-sol` independently of the current chat, sending the
+query without chat history or local tools. Results are cited HTTP(S) URLs in
+citation order, deduplicated and capped at `max_results`. Titles fall back to
+the URL. Snippets are empty; no generated answer or prose links are returned.
+Hosted search is not proof of a fresh page fetch.
+
+Missing login, unavailable model, overridden route, refusal, incomplete stream
+or missing search/citation evidence throws rather than reporting zero hits.
+Use `provider: "openai-codex"` on a single call to test without fallback. For
+normal calls check `details.backend` and `details.fallbackFrom`: a successful
+Firecrawl fallback does not verify Codex. See the [local routing example](configuration.md#chatgpt-search-with-firecrawl).
 
 ## Anthropic (fork addition)
 

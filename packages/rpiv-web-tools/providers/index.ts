@@ -4,6 +4,7 @@ import { EXA_PROVIDER_META } from "./exa.ts";
 import { FIRECRAWL_PROVIDER_META } from "./firecrawl.ts";
 import { JINA_PROVIDER_META } from "./jina.ts";
 import { OLLAMA_PROVIDER_META } from "./ollama.ts";
+import { OPENAI_CODEX_PROVIDER_META } from "./openai-codex.ts";
 import { PERPLEXITY_PROVIDER_META } from "./perplexity.ts";
 import { SEARXNG_PROVIDER_META } from "./searxng.ts";
 import { SERPER_PROVIDER_META } from "./serper.ts";
@@ -50,6 +51,7 @@ export {
 	OLLAMA_PROVIDER_META,
 	OllamaProvider,
 } from "./ollama.ts";
+export { OPENAI_CODEX_PROVIDER_META, OpenAICodexProvider } from "./openai-codex.ts";
 export { PERPLEXITY_API_KEY_ENV_VAR, PERPLEXITY_PROVIDER_META, PerplexityProvider } from "./perplexity.ts";
 export {
 	configureSearxng,
@@ -96,4 +98,5 @@ export const PROVIDERS: readonly ProviderMeta[] = [
 	SEARXNG_PROVIDER_META,
 	OLLAMA_PROVIDER_META,
 	ANTHROPIC_PROVIDER_META,
+	OPENAI_CODEX_PROVIDER_META,
 ];
