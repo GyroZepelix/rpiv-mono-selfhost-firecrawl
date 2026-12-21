@@ -5,7 +5,6 @@ import {
 	MAX_HEADER_LENGTH,
 	MAX_LABEL_LENGTH,
 	MAX_OPTIONS,
-	MAX_QUESTIONS,
 	MIN_OPTIONS,
 	type QuestionAnswer,
 	type QuestionData,
@@ -32,23 +31,14 @@ describe("QuestionsSchema — array constraints", () => {
 		expect(Value.Check(QuestionsSchema, [makeQuestion()])).toBe(true);
 	});
 
-	it("accepts MAX_QUESTIONS (15) questions", () => {
-		const max = Array.from({ length: MAX_QUESTIONS }, (_, i) =>
-			makeQuestion({ question: `Q${i + 1}?`, header: `H${i + 1}` }),
-		);
-		expect(Value.Check(QuestionsSchema, max)).toBe(true);
+	it("accepts four questions by default and rejects a fifth", () => {
+		const questions = Array.from({ length: 4 }, (_, i) => makeQuestion({ question: `Q${i}?` }));
+		expect(Value.Check(QuestionsSchema, questions)).toBe(true);
+		expect(Value.Check(QuestionsSchema, [...questions, makeQuestion()])).toBe(false);
 	});
 
 	it("rejects empty array (minItems=1)", () => {
 		expect(Value.Check(QuestionsSchema, [])).toBe(false);
-	});
-
-	it("rejects > MAX_QUESTIONS items (maxItems=15)", () => {
-		const tooMany = Array.from({ length: MAX_QUESTIONS + 1 }, (_, i) =>
-			makeQuestion({ question: `Q${i + 1}?`, header: `H${i + 1}` }),
-		);
-		expect(Value.Check(QuestionsSchema, tooMany)).toBe(false);
-		expect(MAX_QUESTIONS).toBe(15);
 	});
 });
 

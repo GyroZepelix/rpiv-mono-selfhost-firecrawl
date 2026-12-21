@@ -1,5 +1,11 @@
 # Wiki Log
 
+## [2026-12-21] update | Configurable question cap
+
+- Inputs: `packages/rpiv-ask-user-question/ask-user-question.ts`, `config.ts`, `tool/types.ts`, `tool/validate-questionnaire.ts` and tests for `261221-1151-configurable-ask-user-question-cap-with-default-4`.
+- Wiki pages changed: `wiki/workflows/upstream-sync.md`, `wiki/issues/agent-explanation-only-in-thinking-before-ask-user-question.md`, `wiki/log.md`.
+- Verification: the package suite passed with 4 as the default and 15 as the configurable ceiling. The guard remains independent of the schema.
+
 ## [2026-12-20] update | Codex registry compatibility
 
 - Inputs: `packages/rpiv-web-tools/providers/openai-codex.ts`, its registry regression tests and a live working-tree `web_search` check with normal Pi 1.10.0 model configuration.

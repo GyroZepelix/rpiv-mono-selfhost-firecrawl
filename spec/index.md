@@ -25,6 +25,7 @@ Repository-local planning and execution artifacts.
 | [Make fork installable on Termux (Android)](./archive/261122-1316-make-fork-installable-on-termux-android/plan.md) | work-item | completed | 2026-11-22 |
 | [Migrate Firecrawl provider to v2 API](./archive/261209-1620-migrate-firecrawl-provider-to-v2-api/plan.md) | work-item | completed | 2026-12-09 |
 | [ChatGPT primary web search via Pi openai-codex](./archive/261220-1909-chatgpt-primary-web-search-via-pi-openai-codex/plan.md) | work-item | completed | 2026-12-20 |
+| [Configurable ask_user_question cap with default 4](./archive/261221-1151-configurable-ask-user-question-cap-with-default-4/plan.md) | work-item | completed | 2026-12-21 |
 <!-- spec-items:archive:end -->
 
 ## Templates

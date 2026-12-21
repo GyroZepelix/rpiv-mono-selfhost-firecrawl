@@ -1,5 +1,6 @@
 import type { GuidanceFields } from "@juicesharp/rpiv-config";
 import { loadJsonConfigWithLegacyFallback, validateGuidanceFields } from "@juicesharp/rpiv-config";
+import { DEFAULT_MAX_QUESTIONS, MAX_QUESTIONS } from "./tool/types.ts";
 import type { VisibleContextGuardSettings } from "./tool/visible-context-guard.ts";
 
 /** Key spec for the overlay collapse/expand shortcut, e.g. `"ctrl+]"` or `"alt+o"`. */
@@ -11,6 +12,8 @@ export const DEFAULT_NOTES_KEY = "n";
 
 export interface AskUserQuestionConfig {
 	guidance?: GuidanceFields;
+	/** Maximum questions per call, resolved when the tool is registered. */
+	maxQuestions?: number;
 	/**
 	 * Key spec for the collapse/expand shortcut, in the same format as pi-coding-agent
 	 * keybinding ids (`modifier+key`, e.g. `ctrl+]`, `alt+o`, `ctrl+shift+h`). Defaults
@@ -35,6 +38,15 @@ export interface AskUserQuestionConfig {
 		enabled?: boolean;
 		minChars?: number;
 	};
+}
+
+export function resolveMaxQuestions({ maxQuestions }: Pick<AskUserQuestionConfig, "maxQuestions">): number {
+	return typeof maxQuestions === "number" &&
+		Number.isInteger(maxQuestions) &&
+		maxQuestions >= 1 &&
+		maxQuestions <= MAX_QUESTIONS
+		? maxQuestions
+		: DEFAULT_MAX_QUESTIONS;
 }
 
 export const DEFAULT_VISIBLE_CONTEXT_GUARD: VisibleContextGuardSettings = {

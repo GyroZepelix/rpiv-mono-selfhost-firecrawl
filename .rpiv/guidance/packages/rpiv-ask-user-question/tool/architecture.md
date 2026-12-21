@@ -9,7 +9,7 @@ The LLM tool contract surface: TypeBox parameter schemas, pure runtime parameter
 - **`../events.ts`** (type only): `AskUserAnswerRejectCode` for `external-answer.ts` — the public contract owns the verdict codes (the `i18n-bridge` dep left with the chat escape hatch; the tool layer is now fully i18n-free)
 
 ## Inbound / Outbound
-- **Imported by** `ask-user-question.ts` (the tool registrar): `QuestionParamsSchema`, `validateQuestionnaire`, `buildQuestionnaireResponse`, `buildToolResult`
+- **Imported by** `ask-user-question.ts` (the tool registrar): `createQuestionParamsSchema`, `validateQuestionnaire`, `buildQuestionnaireResponse`, `buildToolResult`
 - **Imported by** `rpc-fallback.ts` (RPC/ACP native-dialog walker): `QuestionAnswer`/`QuestionData`/`QuestionnaireResult`/`QuestionParams` types only — its results are funneled through the shared `buildQuestionnaireResponse` envelope (`ask-user-question.ts:67, 243` — `runRpcPath` / `resolveUndefinedResult`)
 - **`validate-questionnaire.ts`** imports purely from `./types.ts` — no state/view reach
 - **`normalize-params.ts`** imports types only from `./types.ts`; `ask-user-question.ts` calls `normalizeQuestionParams` on the raw params before `validateQuestionnaire`, so the reserved/duplicate guards, both render paths, the envelope echo, and the prompt event all see the same CR-free text
@@ -40,8 +40,11 @@ export const QuestionSchema = Type.Object({
     options:  Type.Array(OptionSchema, { minItems: MIN_OPTIONS, maxItems: MAX_OPTIONS, description: "…2-4 options…" }),
     multiSelect: Type.Optional(Type.Boolean({ default: false, description: "Set to true to allow multiple…" })),
 });
-export const QuestionParamsSchema = Type.Object({ questions: Type.Array(QuestionSchema, { minItems: 1, maxItems: MAX_QUESTIONS }) });
+export const QuestionParamsSchema = createQuestionParamsSchema(DEFAULT_MAX_QUESTIONS);
 ```
+
+At registration, `ask-user-question.ts` uses `createQuestionParamsSchema(maxQuestions)` with the resolved cap (1 to 15, default 4). It passes that same value to the built-in prompt and `validateQuestionnaire`. The exported default schema is independent of user config.
+
 Every field carries a `description` — these are the LLM-facing prompt; hard limits are embedded as `MAX N CHARACTERS` text to teach the model. The `options` description ends with "The 'Type something.' row is appended automatically — do NOT author it." — a model-conditioning guard tied to free-text now being offered on every question type, including multi-select.
 
 ## Result Envelope (canonical builder)

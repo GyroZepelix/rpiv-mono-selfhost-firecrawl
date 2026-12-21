@@ -6,6 +6,7 @@ import {
 	formatKeySpecForDisplay,
 	loadConfig,
 	resolveCollapseKey,
+	resolveMaxQuestions,
 	resolveNotesKey,
 	resolveVisibleContextGuard,
 	validateGuidanceFields,
@@ -32,14 +33,13 @@ import { sentinelsToAppend } from "./state/row-intent.ts";
 import { normalizeQuestionParams, prepareQuestionArguments } from "./tool/normalize-params.ts";
 import { buildQuestionnaireResponse, buildToolResult } from "./tool/response-envelope.ts";
 import {
+	createQuestionParamsSchema,
 	MAX_OPTIONS,
-	MAX_QUESTIONS,
 	MIN_OPTIONS,
 	type QuestionData,
 	type QuestionnaireError,
 	type QuestionnaireResult,
 	type QuestionParams,
-	QuestionParamsSchema,
 } from "./tool/types.ts";
 import { validateQuestionnaire } from "./tool/validate-questionnaire.ts";
 import { missingVisibleContextMessage, shouldRefuse } from "./tool/visible-context-guard.ts";
@@ -461,14 +461,18 @@ export function buildItemsForQuestion(question: QuestionData): WrappingSelectIte
 	return items;
 }
 
-export const DEFAULT_PROMPT_SNIPPET = `Ask the user up to ${MAX_QUESTIONS} structured questions (${MIN_OPTIONS}-${MAX_OPTIONS} options each) when requirements are ambiguous`;
-
-export const DEFAULT_PROMPT_GUIDELINES: string[] = [
-	`Use ask_user_question whenever the user's request is underspecified and you cannot proceed without concrete decisions — you can ask up to ${MAX_QUESTIONS} questions per invocation.`,
-	`Each question MUST have ${MIN_OPTIONS}-${MAX_OPTIONS} options. Every option requires a concise label (1-5 words) and a description explaining what the choice means or its trade-offs. The user can additionally type a custom answer via the automatically appended "Type something." row on every question, or press Esc to abandon the questionnaire. Do NOT author "Other" or "Type something." labels yourself — reserved labels are rejected at runtime.`,
-	`Set multiSelect: true when multiple answers are valid. Provide an options[].preview markdown string when an option benefits from richer side-by-side context (mockups, code snippets, diagrams, configs) — single-select only. The "Type something." row is appended to every question; in preview mode it expands to the full pane width while typing so the custom answer is not cramped into the narrow options column. If you recommend a specific option, make that the first option and append "(Recommended)" to its label.`,
-	"Do not stack multiple ask_user_question calls back-to-back — group all clarifying questions into one invocation.",
-];
+function builtInGuidance(maxQuestions: number) {
+	const noun = maxQuestions === 1 ? "question" : "questions";
+	return {
+		promptSnippet: `Ask the user up to ${maxQuestions} structured ${noun} (${MIN_OPTIONS}-${MAX_OPTIONS} options each) when requirements are ambiguous`,
+		promptGuidelines: [
+			`Use ask_user_question when the user's request is underspecified and you need concrete decisions. Ask up to ${maxQuestions} ${noun} per invocation.`,
+			`Each question MUST have ${MIN_OPTIONS}-${MAX_OPTIONS} options. Every option requires a concise label (1-5 words) and a description explaining what the choice means or its trade-offs. The user can additionally type a custom answer via the automatically appended "Type something." row on every question, or press Esc to abandon the questionnaire. Do NOT author "Other" or "Type something." labels yourself — reserved labels are rejected at runtime.`,
+			`Set multiSelect: true when multiple answers are valid. Provide an options[].preview markdown string when an option benefits from richer side-by-side context (mockups, code snippets, diagrams, configs) — single-select only. The "Type something." row is appended to every question; in preview mode it expands to the full pane width while typing so the custom answer is not cramped into the narrow options column. If you recommend a specific option, make that the first option and append "(Recommended)" to its label.`,
+			"Do not stack ask_user_question calls back-to-back. If the questions exceed the limit, ask the whole round in plain text instead.",
+		],
+	};
+}
 
 export const DEFAULT_TOOL_DESCRIPTION = `Ask the user one or more structured questions during execution. Use when you need to:
 1. Gather user preferences or requirements
@@ -491,7 +495,10 @@ Use the optional \`preview\` field on options when presenting concrete artifacts
 Preview content is rendered as markdown in a monospace box. Multi-line text with newlines is supported. When any option has a preview, the UI switches to a side-by-side layout with a vertical option list on the left and preview on the right. Do not use previews for simple preference questions where labels and descriptions suffice. Note: previews are only supported for single-select questions (not multiSelect).`;
 
 export function registerAskUserQuestionTool(pi: ExtensionAPI): void {
-	const guidance = validateGuidanceFields(loadConfig().guidance);
+	const config = loadConfig();
+	const maxQuestions = resolveMaxQuestions(config);
+	const defaults = builtInGuidance(maxQuestions);
+	const guidance = validateGuidanceFields(config.guidance);
 	const answers = registerAnswerChannel(pi);
 	pi.registerTool({
 		name: ASK_USER_QUESTION_TOOL_NAME,
@@ -500,9 +507,9 @@ export function registerAskUserQuestionTool(pi: ExtensionAPI): void {
 		// codemode "only" keeps declaring it to the model (#310).
 		exposure: "model-only",
 		description: guidance.description ?? DEFAULT_TOOL_DESCRIPTION,
-		promptSnippet: guidance.promptSnippet ?? DEFAULT_PROMPT_SNIPPET,
-		promptGuidelines: guidance.promptGuidelines ?? DEFAULT_PROMPT_GUIDELINES,
-		parameters: QuestionParamsSchema,
+		promptSnippet: guidance.promptSnippet ?? defaults.promptSnippet,
+		promptGuidelines: guidance.promptGuidelines ?? defaults.promptGuidelines,
+		parameters: createQuestionParamsSchema(maxQuestions),
 		// Undo double-encoded nested arguments before Pi validates them (#244).
 		prepareArguments: prepareQuestionArguments,
 		renderCall: (args, theme) => renderAskCall(args, theme),
@@ -516,7 +523,7 @@ export function registerAskUserQuestionTool(pi: ExtensionAPI): void {
 			const typed = normalizeQuestionParams(params as unknown as QuestionParams);
 			if (!ctx.hasUI) return rejectWithoutUi();
 
-			const validation = validateQuestionnaire(typed);
+			const validation = validateQuestionnaire(typed, maxQuestions);
 			if (!validation.ok) {
 				return buildToolResult(validation.message, {
 					answers: [],

@@ -36,7 +36,7 @@ The `visibleContextGuard` in `packages/rpiv-ask-user-question` works as follows:
 - If that message has fewer than `minChars` characters of visible text, no questionnaire is shown. The model gets `error: "missing_visible_context"` and is told to write the context as visible text and call again.
 - If the message is not found or the branch cannot be read, the call proceeds (fails open).
 - Config lives in `~/.config/rpiv-ask-user-question/config.json`. Defaults: `{ "visibleContextGuard": { "enabled": false, "minChars": 1 } }`. The default was switched from `true` to `false` because, in practice, a refused model retried about three times, kept failing the same way, and then stopped using the tool. Opt in with `"enabled": true`. Documented in `packages/rpiv-ask-user-question/docs/configuration.md`.
-- The tool schema does not depend on config, so toggling the guard never invalidates the prompt cache.
+- The tool schema depends on `maxQuestions`, not `visibleContextGuard`. Toggling the guard does not change the schema.
 - Removed later: an optional `selfContained: true` schema parameter (with `honorSelfContained` config) that excused calls with no intended explanation, and a fifth default prompt guideline (`VISIBLE_CONTEXT_GUIDELINE`) telling the model to send long context as a reply without a tool call and ask next turn. Both were dropped together with switching the guard off by default. Removing `selfContained` changes the tool schema, which costs one prompt-cache miss per resumed session.
 
 ## When to revert

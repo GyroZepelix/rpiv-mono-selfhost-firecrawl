@@ -17,12 +17,13 @@ A complete example:
 
 ```json
 {
+  "maxQuestions": 6,
   "collapseKey": "alt+o",
   "guidance": {
     "description": "Ask the user structured questions whenever requirements are ambiguous.",
     "promptSnippet": "Ask me before guessing on anything ambiguous",
     "promptGuidelines": [
-      "Batch every clarifying question into one ask_user_question call.",
+      "Use ask_user_question for up to 6 questions. Ask longer rounds in plain text.",
       "Put your recommended option first and suffix it with (Recommended)."
     ]
   }
@@ -58,6 +59,7 @@ type are likewise dropped back to their default without a warning.
 
 | Setting | What it does | Default |
 | --- | --- | --- |
+| `maxQuestions` | Maximum questions per call, from 1 to 15. | `4` |
 | `collapseKey` | Key that collapses and expands the dialog. | `"ctrl+]"` |
 | `notesKey` | Key that opens the notes editor. | `"n"` |
 | `guidance.description` | Full text of the tool description the model sees. Replaces the built-in default entirely — no merging. | built-in description |
@@ -65,6 +67,17 @@ type are likewise dropped back to their default without a warning.
 | `guidance.promptGuidelines` | List of usage guidelines given to the model. | 4 built-in guidelines |
 | `visibleContextGuard.enabled` | Refuse a call whose own assistant message has no visible text (fork workaround, see below). | `false` |
 | `visibleContextGuard.minChars` | Minimum summed length of the calling message's trimmed text. | `1` |
+
+### `maxQuestions`
+
+Set this to an integer from 1 to 15. Missing or invalid values, including numeric strings,
+fall back to 4. Set `"maxQuestions": 15` to restore the previous limit. Use `/reload` or
+restart Pi after changing it: the tool reads the limit when it registers.
+
+The schema, validation error and built-in prompt use the same limit. For longer rounds,
+the built-in guidelines tell the model to ask all questions in plain text rather than
+open multiple dialogs. Custom guidance replaces the corresponding text verbatim, so
+keep any limits in that text in sync with this setting.
 
 ### `collapseKey`
 

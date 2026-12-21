@@ -1,6 +1,7 @@
 import { type Static, Type } from "typebox";
 import { LABELS_BY_KIND, ROW_INTENT_META } from "../state/row-intent.ts";
 
+export const DEFAULT_MAX_QUESTIONS = 4;
 export const MAX_QUESTIONS = 15;
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 4;
@@ -78,15 +79,19 @@ export const QuestionSchema = Type.Object({
 	),
 });
 
-export const QuestionsSchema = Type.Array(QuestionSchema, {
-	minItems: 1,
-	maxItems: MAX_QUESTIONS,
-	description: `Questions to ask the user (1-${MAX_QUESTIONS} questions)`,
-});
+export function createQuestionParamsSchema(maxQuestions: number) {
+	return Type.Object({
+		questions: Type.Array(QuestionSchema, {
+			minItems: 1,
+			maxItems: maxQuestions,
+			description:
+				maxQuestions === 1 ? "Ask the user 1 question" : `Questions to ask the user (1-${maxQuestions} questions)`,
+		}),
+	});
+}
 
-export const QuestionParamsSchema = Type.Object({
-	questions: QuestionsSchema,
-});
+export const QuestionParamsSchema = createQuestionParamsSchema(DEFAULT_MAX_QUESTIONS);
+export const QuestionsSchema = QuestionParamsSchema.properties.questions;
 
 export type OptionData = Static<typeof OptionSchema>;
 export type QuestionData = Static<typeof QuestionSchema>;

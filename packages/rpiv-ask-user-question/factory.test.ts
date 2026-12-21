@@ -2,6 +2,7 @@ import { CURSOR_MARKER, getKeybindings } from "@earendil-works/pi-tui";
 import { createMockPi } from "@juicesharp/rpiv-test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerAskUserQuestionTool } from "./ask-user-question.ts";
+import { writeConfig } from "./test-fixtures.ts";
 import { MAX_QUESTIONS, type QuestionAnswer, type QuestionnaireResult } from "./tool/types.ts";
 
 /** Narrowed tool-result shape for test assertions. */
@@ -697,6 +698,8 @@ describe("ask_user_question — multi-question tab cycling flow", () => {
 });
 
 describe("ask_user_question — MAX_QUESTIONS (15 questions) complete flow", () => {
+	beforeEach(() => writeConfig({ maxQuestions: MAX_QUESTIONS }));
+
 	const maxParams = {
 		questions: Array.from({ length: MAX_QUESTIONS }, (_, i) => ({
 			question: `Q${i + 1}?`,

@@ -1,0 +1,16 @@
+schema_version: 2
+id: 261221-1151-configurable-ask-user-question-cap-with-default-4
+title: Configurable ask_user_question cap with default 4
+kind: work-item
+work_type: feature
+parent: null
+route: quick-plan
+status: completed
+superseded_by: null
+created_at: '2026-12-21T11:51:38+01:00'
+updated_at: '2026-12-21T13:02:23+01:00'
+external_refs:
+- system: library-of-alexandria
+  type: spec
+  key: 261130-1223-narration-friendly-planning-questions
+wiki_refs: []

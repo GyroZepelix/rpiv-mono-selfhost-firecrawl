@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { vi } from "vitest";
 import type { QuestionnaireState } from "./state/state.ts";
 import type { ApplyContext } from "./state/state-reducer.ts";
@@ -8,6 +10,13 @@ import type { SubmitPickerProps } from "./view/components/submit-picker.ts";
 import type { WrappingSelectItem } from "./view/components/wrapping-select.ts";
 import type { StatefulView } from "./view/stateful-view.ts";
 import type { TabComponents } from "./view/tab-components.ts";
+
+// test/setup.ts supplies a temporary HOME and clears this file before each test.
+export function writeConfig(data: Record<string, unknown>): void {
+	const path = join(process.env.HOME!, ".config", "rpiv-ask-user-question", "config.json");
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(path, JSON.stringify(data, null, 2), "utf-8");
+}
 
 export const itemsRegular: ReadonlyArray<WrappingSelectItem> = [
 	{ kind: "option", label: "A" },
